@@ -18,17 +18,17 @@ export async function render() {
   const node = createView('view-settings', `
     ${isStandalone() ? '' : installHintHTML()}
 
-    <h2 class="section-title">Reminder</h2>
+    <h2 class="section-title">In-app reminder</h2>
     <div class="card settings-group">
       <label class="setting-row">
         <span class="setting-text">
-          <span class="setting-label">Daily reminder</span>
-          <span class="setting-help">Shown in the app after this time if you haven’t written today.</span>
+          <span class="setting-label">Pop-up reminder</span>
+          <span class="setting-help">A pop-up when you open the app after this time, if you haven’t written today. Doesn’t change push notifications.</span>
         </span>
         <input type="checkbox" class="switch" name="reminderEnabled" ${enabled ? 'checked' : ''}>
       </label>
       <label class="setting-row">
-        <span class="setting-label">Reminder time</span>
+        <span class="setting-label">Pop-up time</span>
         <input type="time" class="time-input" name="reminderTime" value="${escapeHtml(time)}" ${enabled ? '' : 'disabled'}>
       </label>
     </div>
@@ -74,7 +74,7 @@ export async function render() {
   timeInput.addEventListener('change', () => {
     if (/^\d{2}:\d{2}$/.test(timeInput.value)) {
       setSetting('reminderTime', timeInput.value);
-      showToast('Reminder time saved');
+      showToast('Pop-up time saved');
     }
   });
 

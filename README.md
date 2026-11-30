@@ -169,7 +169,7 @@ One-time setup:
 
 If a run fails with "Subscription expired", enable notifications again in the app and update `PUSH_SUBSCRIPTION`. GitHub emails you when a run fails. Settings flags the subscription as **Changed** if it no longer matches the one you last copied.
 
-The time is set in the repo, not in the app. The in-app reminder time in Settings only controls the pop-up.
+The push time is set in the repo, not the app. Settings → **In-app reminder** only controls the pop-up you see when opening the app, and Settings → **Push notifications** shows the rough push time.
 
 ## Releasing updates
 

@@ -5,6 +5,9 @@ import { getSetting, setSetting } from '../settings.js';
 import { escapeHtml, isStandalone, showToast } from '../ui.js';
 import { isPushSupported, permission, getSubscription, subscribe, unsubscribe } from '../push.js';
 
+// The app can't read the repo variable, so this assumes the default REMINDER_TIME (21:00).
+const TIMING_HELP = 'Sent once a day, usually between 9:15 and 9:45 pm: the workflow checks twice an hour and GitHub often starts it late. If you’ve already written today, it says so instead. The time comes from the <strong>REMINDER_TIME</strong> repo variable, not the pop-up time above.';
+
 export async function renderPushSection(container) {
   if (!isPushSupported()) {
     container.innerHTML = stack(isStandalone()
@@ -28,7 +31,8 @@ export async function renderPushSection(container) {
   if (!subscription) {
     container.innerHTML = `
       <div class="setting-stack">
-        <span class="setting-help">Get the daily reminder around 9 pm even when the app is closed. It’s sent by a GitHub Actions workflow, so this needs a one-time copy and paste into the repo.</span>
+        <span class="setting-help">Get the daily reminder even when the app is closed. It’s sent by a GitHub Actions workflow, so this needs a one-time copy and paste into the repo.</span>
+        <span class="setting-help">${TIMING_HELP}</span>
         <button type="button" class="btn btn-primary" data-enable>Enable notifications</button>
       </div>`;
     container.querySelector('[data-enable]').addEventListener('click', async (event) => {
@@ -57,6 +61,9 @@ export async function renderPushSection(container) {
   }
 
   container.innerHTML = `
+    <div class="setting-stack">
+      <span class="setting-help">${TIMING_HELP}</span>
+    </div>
     <div class="setting-row">
       <span class="setting-label">Subscription</span>
       <span class="setting-help">${status}</span>
