@@ -1,0 +1,86 @@
+# Sends the daily "How was your day?" push around REMINDER_TIME (default 21:00),
+# plus a "push a commit" push once the repo has had no commits for 50 days
+# (GitHub disables scheduled workflows after 60 days without activity).
+#
+# Setup (Settings → Secrets and variables → Actions):
+#   Secrets:   VAPID_PRIVATE_KEY, PUSH_SUBSCRIPTION (copied from the app)
+#   Variables: REMINDER_TZ (e.g. Africa/Johannesburg), optional REMINDER_TIME,
+#              KEEPALIVE_DAYS, VAPID_SUBJECT
+#
+# Cron is UTC and best-effort (often 5–30 min late), so it runs every half
+# hour and the script decides whether the local reminder time has passed.
+# An Actions cache entry per local date stops it sending twice in one day.
+name: Push reminder
+
+on:
+  schedule:
+    - cron: '13,43 * * * *' # avoid :00, GitHub's busiest minute
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: Notification to send now (ignores the time window)
+        type: choice
+        options: [daily, keepalive, both]
+        default: daily
+
+permissions:
+  contents: read
+
+concurrency:
+  group: push-reminder
+  cancel-in-progress: false
+
+env:
+  REMINDER_TIME: ${{ vars.REMINDER_TIME }}
+  REMINDER_TZ: ${{ vars.REMINDER_TZ }}
+  KEEPALIVE_DAYS: ${{ vars.KEEPALIVE_DAYS }}
+  KIND: ${{ github.event_name == 'workflow_dispatch' && inputs.kind || 'auto' }}
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Is the reminder due?
+        id: check
+        run: node tools/send-reminder.mjs check
+
+      - name: Already sent today?
+        id: sent
+        if: steps.check.outputs.due == 'true' && github.event_name == 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: .reminder-sent
+          key: reminder-sent-${{ steps.check.outputs.date }}
+          lookup-only: true
+
+      - name: Install web-push
+        id: install
+        if: steps.check.outputs.due == 'true' && steps.sent.outputs.cache-hit != 'true'
+        run: npm install --prefix tools --no-save --no-audit --no-fund --no-package-lock web-push@3.6.7
+
+      - name: Send
+        if: steps.install.outcome == 'success'
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT }}
+        run: node tools/send-reminder.mjs send
+
+      # Manual test runs don't mark the day as sent, so the real reminder still goes out.
+      - name: Mark today as sent
+        if: github.event_name == 'schedule' && steps.install.outcome == 'success'
+        run: mkdir -p .reminder-sent && echo "${{ steps.check.outputs.date }}" > .reminder-sent/date
+
+      - name: Save sent marker
+        if: github.event_name == 'schedule' && steps.install.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .reminder-sent
+          key: reminder-sent-${{ steps.check.outputs.date }}

@@ -6,6 +6,8 @@ const DEFAULTS = Object.freeze({
   reminderEnabled: true,
   reminderTime: '21:00',
   draft: null,
+  // Endpoint of the push subscription last copied to the PUSH_SUBSCRIPTION secret.
+  pushCopiedEndpoint: null,
 });
 
 export function getSetting(key) {

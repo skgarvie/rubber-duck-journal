@@ -1,9 +1,10 @@
-// Settings: reminder time/toggle, install hint, data export, storage status.
+// Settings: reminder time/toggle, push notifications, install hint, data export, storage status.
 
 import { getAllEntries, clearAllEntries } from '../db.js';
 import { dateKey } from '../dates.js';
 import { getSetting, setSetting, clearAllSettings } from '../settings.js';
 import { createView, escapeHtml, isStandalone, showToast, confirmDialog } from '../ui.js';
+import { renderPushSection } from './settings-push.js';
 
 const SAMPLE_COUNT = 60;
 
@@ -31,6 +32,9 @@ export async function render() {
         <input type="time" class="time-input" name="reminderTime" value="${escapeHtml(time)}" ${enabled ? '' : 'disabled'}>
       </label>
     </div>
+
+    <h2 class="section-title">Push notifications</h2>
+    <div class="card settings-group" data-push></div>
 
     <h2 class="section-title">Your data</h2>
     <div class="card settings-group">
@@ -110,6 +114,7 @@ export async function render() {
   });
 
   showStorageStatus(node.querySelector('[data-storage]'));
+  renderPushSection(node.querySelector('[data-push]'));
 
   return node;
 }

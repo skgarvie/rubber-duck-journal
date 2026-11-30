@@ -528,6 +528,21 @@ h1, h2, h3, p { margin: 0; }
 .setting-stack { display: grid; gap: 10px; padding: 14px 0; }
 .setting-stack + .setting-row, .setting-row + .setting-stack { border-top: 1px solid var(--border); }
 
+.push-json {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 140px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
 .time-input {
   min-height: 40px;
   padding: 6px 10px;

@@ -17,6 +17,7 @@ A tiny daily journal that runs as a Progressive Web App (PWA). Once a day you te
 
   Tap a card or a day to see the full entry. Empty fields are left out of cards and entries.
 - **In-app reminder**: after your chosen time (default 21:00), opening the app shows a "How was your day?" prompt if you haven't written today. **Later** dismisses it until the next time you open the app. It never appears once today's entry is saved.
+- **Push notifications** (installed app only): a daily "How was your day?" push around 21:00 even when the app is closed, sent by a scheduled GitHub Actions workflow. If today's entry is already written, the notification says so instead. A second push warns you once the repo has gone 50 days without a commit, before GitHub pauses scheduled workflows at 60. See [Push notifications](#5-push-notifications).
 - **Mood-coloured header**: on Today, the top bar takes on the colour of the mood you pick (or the mood you saved).
 - **Settings**: turn the reminder on or off and set its time, export all entries as JSON, and check whether storage is protected.
 - **Testing tools**: Settings → Testing can add 60 sample entries or clear all data. Today has a **TEST: DELETE ENTRY** button once today's entry is saved, so you can write it again.
@@ -34,10 +35,12 @@ A tiny daily journal that runs as a Progressive Web App (PWA). Once a day you te
 ```
 .
 ├── .github/workflows/
-│   └── pages.yml           # GitHub Pages deploy (publishes public/)
+│   ├── pages.yml           # GitHub Pages deploy (publishes public/)
+│   └── reminder.yml        # scheduled push notifications
 ├── PLAN.md                 # design plan and roadmap
 ├── tools/
-│   └── make-icons.py       # regenerates the PNG icons (stdlib only)
+│   ├── make-icons.py       # regenerates the PNG icons (stdlib only)
+│   └── send-reminder.mjs   # sends the pushes (run by reminder.yml)
 └── public/                 # everything that gets deployed
     ├── index.html          # app shell, dialogs, drawer
     ├── manifest.webmanifest
@@ -51,6 +54,8 @@ A tiny daily journal that runs as a Progressive Web App (PWA). Once a day you te
         ├── moods.js        # mood scale and colours
         ├── settings.js     # localStorage settings and draft
         ├── reminder.js     # in-app reminder logic and UI
+        ├── push.js         # Web Push subscribe/unsubscribe
+        ├── push-config.js  # VAPID public key
         ├── dates.js        # local-date helpers
         ├── ui.js           # escaping, confirm dialog, toast
         ├── components.js   # shared entry card, detail HTML, List/Calendar tabs
@@ -140,6 +145,32 @@ The app uses only relative URLs, so it also works on a custom domain at the root
 
 Installing matters. The app then runs full-screen and works offline, and Safari won't clear its storage. Settings → Storage shows whether your entries are protected.
 
+### 5. Push notifications
+
+iOS can't schedule notifications on the device, so [`.github/workflows/reminder.yml`](.github/workflows/reminder.yml) sends them. It runs every half hour (cron is UTC and often runs late), and [`tools/send-reminder.mjs`](tools/send-reminder.mjs) only sends once local time reaches `REMINDER_TIME`. An Actions cache entry per local date stops it sending twice in one day.
+
+It sends two notifications:
+
+| Notification | When | Tapping it opens |
+|---|---|---|
+| **Daily reminder** | The first run at or after `REMINDER_TIME` (default 21:00), within a 2-hour window | Today |
+| **Keep-alive** | With the daily reminder, every day once the last commit on `main` is 50+ days old (`KEEPALIVE_DAYS`). Every push to `main` deploys, so this is also the last deploy. | The workflow on GitHub |
+
+GitHub disables scheduled workflows in public repos after 60 days without activity. Any commit resets the counter. If they do get disabled, re-enable the workflow from the **Actions** tab.
+
+One-time setup:
+
+1. **VAPID keys.** The public key is in [`public/js/push-config.js`](public/js/push-config.js). Add the matching private key as the repo secret `VAPID_PRIVATE_KEY`. To rotate the pair, run `npx web-push generate-vapid-keys`, update both, and re-subscribe.
+2. **Variables** (Settings → Secrets and variables → Actions → Variables):
+   - `REMINDER_TZ`: your IANA timezone, e.g. `Africa/Johannesburg`. Defaults to UTC.
+   - Optional: `REMINDER_TIME` (default `21:00`), `KEEPALIVE_DAYS` (default `50`), and `VAPID_SUBJECT` (defaults to the repo URL).
+3. **Subscribe.** In the installed app, go to **Settings → Push notifications → Enable notifications**, then **Copy subscription**. Paste it into the repo secret `PUSH_SUBSCRIPTION`.
+4. **Test.** Go to **Actions → Push reminder → Run workflow**, choose `daily`, `keepalive` or `both`, and close the app first. Manual runs ignore the time window and don't count as the day's reminder.
+
+If a run fails with "Subscription expired", enable notifications again in the app and update `PUSH_SUBSCRIPTION`. GitHub emails you when a run fails. Settings flags the subscription as **Changed** if it no longer matches the one you last copied.
+
+The time is set in the repo, not in the app. The in-app reminder time in Settings only controls the pop-up.
+
 ## Releasing updates
 
 The service worker serves files cache-first, so installed apps won't pick up changes until the cache version changes. For every release:
@@ -186,4 +217,4 @@ python3 tools/make-icons.py
 
 ## Roadmap
 
-See [PLAN.md §8](PLAN.md#8-roadmap). The main item is **push notifications**, so the daily reminder arrives even when the app is closed. iOS can't schedule notifications on the device, so something has to send a Web Push message. The plan is a scheduled GitHub Actions workflow, which keeps everything on GitHub with no separate backend. Other ideas: JSON import and mood stats.
+See [PLAN.md §8](PLAN.md#8-roadmap). Push notifications are done (GitHub Actions + Web Push). Other ideas: JSON import and mood stats.

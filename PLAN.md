@@ -14,7 +14,7 @@ A small, offline-first journaling PWA. You answer one short prompt a day: a mood
 | Hosting | GitHub Pages (static files only, no backend) |
 | Data | Stored on the device only (IndexedDB). No accounts, no server |
 | Offline | Works fully offline after the first load |
-| Reminders | In-app pop-up only for v1. Push notifications are on the roadmap (§8), via GitHub Actions cron + Web Push to keep everything on GitHub |
+| Reminders | In-app pop-up, plus push notifications via GitHub Actions cron + Web Push (§8, built) |
 
 ---
 
@@ -184,7 +184,7 @@ rubber-duck-journal/
 
 ## 8. Roadmap
 
-### Push notifications (daily reminder when the app is closed)
+### Push notifications (daily reminder when the app is closed) ✅ built
 
 **Goal:** the whole project runs from GitHub, with no Cloudflare Worker or other third-party backend.
 
@@ -219,7 +219,7 @@ The "server" doesn't need to be always on. It only has to send one HTTPS request
 | **Cron timing is fuzzy.** GitHub schedules are best-effort: runs are often 5–30 min late, and occasionally dropped under load. | The reminder arrives "around" 21:00, not at 21:00 | Fine for a journaling nudge. Avoid `:00` (the busiest minute). |
 | **Cron is UTC only.** | Shifts by an hour at daylight-saving changes | Schedule both UTC candidates and let the script exit early unless local time in `TZ` (a repo variable) is within the window. |
 | **The reminder time is set in the repo, not the app.** The app has no way to write to GitHub without storing a token on the phone, which we won't do. | Changing the time means editing a repo variable (`REMINDER_TIME`) | With a half-hourly cron, the script compares `REMINDER_TIME` with local time, so only the variable changes, never the workflow. |
-| **Scheduled workflows are disabled after 60 days without repo activity** (public repos) | Reminders silently stop | GitHub emails a warning first. Any commit, or re-enabling in the Actions tab, restarts them. |
+| **Scheduled workflows are disabled after 60 days without repo activity** (public repos) | Reminders silently stop | A keep-alive push goes out daily once the last commit is 50+ days old (`KEEPALIVE_DAYS`). Any commit, or re-enabling in the Actions tab, restarts them. |
 | **Action minutes** | Public repo: free. Private repo: 2,000 free minutes a month, and each run rounds up to 1 min. A half-hourly cron is about 1,440 min a month. | Use a public repo, or narrow the cron to a 2-hour evening window (about 150 min a month). |
 | **The subscription can change** (iOS may rotate it, or a reinstall makes a new one) | Pushes fail until the secret is updated | Failed run → email. The app shows the current subscription and flags it if it differs from the one last copied. |
 
@@ -237,6 +237,8 @@ The "server" doesn't need to be always on. It only has to send one HTTPS request
 4. `tools/send-reminder.mjs` (Node, `web-push`) and `.github/workflows/reminder.yml` (cron + `workflow_dispatch`).
 5. Test: run the workflow by hand with the app closed. Then check that the timing window behaves across the DST shift.
 6. The in-app reminder stays as a backup.
+
+**As built:** cron `13,43 * * * *`; variables `REMINDER_TZ` / `REMINDER_TIME`; a 2-hour send window; an Actions cache key `reminder-sent-<local date>` to dedupe. The public key lives in `public/js/push-config.js` (the script reads it from there), so `VAPID_PUBLIC_KEY` isn't a repo variable.
 
 #### Fallback: dedicated backend
 For if the limitations above become a problem:
